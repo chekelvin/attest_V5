@@ -1,0 +1,382 @@
+import React, { useState } from 'react';
+import { ChevronRight, ClipboardCheck, Award, Lightbulb, BookOpen, BarChart3, CheckSquare, Zap, Check, ArrowRight } from 'lucide-react';
+
+const App = () => {
+  const [step, setStep] = useState('start'); // 'start', 'questions', 'result'
+  const [userInfo, setUserInfo] = useState({
+    name: '',
+    role: '',
+    tools: []
+  });
+  const [currentQuestion, setCurrentQuestion] = useState(0);
+  const [score, setScore] = useState(0);
+  const [selectedOption, setSelectedOption] = useState(null); // 新增：暫存選擇的狀態
+
+  // 更新後的職位列表
+  const roles = [
+    '會展總監 (Director)', 
+    '項目經理 (PM)', 
+    '業務推廣 (Sales)', 
+    '活動執行 (Operations)', 
+    '視覺設計 (Design)', 
+    '行銷公關 (PR/Marketing)', 
+    '行政財務 (Admin)'
+  ];
+  
+  const aiToolsList = [
+    'ChatGPT', 'Claude', 'Gemini', 'Midjourney', 'Canva AI', 
+    'DeepL', 'Gamma (簡報)', 'Fireflies (會議記錄)', 'Copilot', 'Suno/Runway (影音)'
+  ];
+
+  const questions = [
+    {
+      id: 1,
+      question: "當你需要為一場新的醫療器材展撰寫企劃書大綱時，你的首選做法是？",
+      options: [
+        { text: "調閱公司過往成功的醫療展範本，手動調整結構以確保符合傳統格式", score: 5 },
+        { text: "利用 AI 生成多個不同角度的框架，再結合個人專業經驗篩選與填入細節", score: 15 },
+        { text: "與團隊成員召開腦力震盪會議，手動筆記整理出初版企劃大綱", score: 8 },
+        { text: "在網路上搜尋相關標案資料，複製通用結構進行修改", score: 0 }
+      ]
+    },
+    {
+      id: 2,
+      question: "客戶要求在極短時間內提供三個不同風格的攤位設計概念（Moodboard）：",
+      options: [
+        { text: "在專業素材庫（如 Pinterest/Shutterstock）進行關鍵字檢索並拼貼組合", score: 5 },
+        { text: "使用生成式 AI 根據品牌色系與展覽主題，快速產出多風格的原創視覺概念", score: 15 },
+        { text: "聯繫長期合作的設計師，請對方在時效內提供初步的手稿或參考圖", score: 10 },
+        { text: "使用公司現有的標準攤位 3D 圖進行微調後提供", score: 0 }
+      ]
+    },
+    {
+      id: 3,
+      question: "活動結束後面對上百份出席者的開放式意見回饋，你如何提煉核心建議？",
+      options: [
+        { text: "隨機抽樣 50 份意見進行深度閱讀，以此代表整體趨勢", score: 5 },
+        { text: "將所有數據餵給 AI，要求其進行情感分析並分類具體的改善建議點", score: 15 },
+        { text: "使用 Excel 的篩選與關鍵字統計功能，手動標註常見的正面與負面詞彙", score: 10 },
+        { text: "請實習生或助理逐一閱讀並總結出一份摘要報告", score: 8 }
+      ]
+    },
+    {
+      id: 4,
+      question: "你需要將一份涉及精密技術的展覽手冊快速翻譯成多國語言：",
+      options: [
+        { text: "使用專業 CAT (電腦輔助翻譯) 軟體，確保專有名詞的一致性", score: 10 },
+        { text: "先以 AI 進行情境翻譯，再設定 AI 扮演該領域專家進行多輪術語校對", score: 15 },
+        { text: "使用 Google 翻譯後，交由公司內部英語較好的同事協助潤飾", score: 5 },
+        { text: "直接外包給翻譯社，並要求其在兩天內回傳初稿", score: 0 }
+      ]
+    },
+    {
+      id: 5,
+      question: "在與 AI 對話時，如果你得到的結果不理想，你通常會：",
+      options: [
+        { text: "嘗試改變問法，使用角色設定或具體限制條件來引導 AI", score: 15 },
+        { text: "認為這項任務 AI 目前還無法勝任，轉而回歸傳統的人工處理方式", score: 0 },
+        { text: "尋找網路上現成的 Prompt (提示詞) 模板，直接套用測試", score: 8 },
+        { text: "多按幾次「重新生成」，看看 AI 是否能運氣好產出較佳內容", score: 5 }
+      ]
+    },
+    {
+      id: 6,
+      question: "若要製作一份面向大型贊助商的 Pitch Deck (招商簡報)：",
+      options: [
+        { text: "選用高質感的公司 PPT 模板，並手動整理過往數據進行排版", score: 5 },
+        { text: "使用 AI 簡報工具（如 Gamma）快速生成內容架構與視覺佈局，再進行深度細調", score: 15 },
+        { text: "將內容重點交給美編設計，由專業設計師全權負責視覺呈現", score: 10 },
+        { text: "參考業界知名展覽的簡報樣式，手動模仿其配色與圖表結構", score: 5 }
+      ]
+    },
+    {
+      id: 7,
+      question: "需要為期一個月的展覽行銷，規劃每日不同主題的社群貼文：",
+      options: [
+        { text: "分析過往互動率最高的貼文，並手動排程類似的內容", score: 8 },
+        { text: "請 AI 生成完整的內容日曆，並要求它針對 FB、IG、LinkedIn 不同的語氣進行改寫", score: 15 },
+        { text: "建立一個固定的發文模板，每日手動填入當天活動亮點即可", score: 5 },
+        { text: "將行銷預算撥給公關外包，由外包團隊負責內容策劃與發布", score: 0 }
+      ]
+    },
+    {
+      id: 8,
+      question: "現場活動需要一段 30 秒的動態過場影片，但設計部目前忙不過來：",
+      options: [
+        { text: "使用 AI 影片工具（如 Canva AI 或 Runway）快速合成素材與動效", score: 15 },
+        { text: "使用高質感的靜態照片，配上音樂製作成投影片式影片", score: 5 },
+        { text: "購買現成的影音素材模版，手動替換字體與商標", score: 10 },
+        { text: "放棄使用影片，改以主持人搭配靜態背板進行開場", score: 0 }
+      ]
+    },
+    {
+      id: 9,
+      question: "面對籌備會議中大量、瑣碎的發言記錄，你的整理方式是：",
+      options: [
+        { text: "指派專人進行即時打字紀錄，並在會後耗時手動彙整重點", score: 10 },
+        { text: "利用 AI 轉錄工具錄音，會後一鍵生成摘要、決議事項與待辦清單", score: 15 },
+        { text: "會議中錄音，會後由自己或秘書反覆重聽並寫下核心結論", score: 5 },
+        { text: "僅憑個人印象在會後快速記下幾個主要大點，不進行完整紀錄", score: 0 }
+      ]
+    },
+    {
+      id: 10,
+      question: "展覽高峰期，官網收到大量關於交通、入場與票價的重複查詢：",
+      options: [
+        { text: "在官網醒目位置放置詳細的 PDF FAQ 指南，引導使用者自行查閱", score: 8 },
+        { text: "導入 AI 客服機器人，並餵入展覽手冊數據，處理 80% 的即時問答", score: 15 },
+        { text: "安排人工客服輪班，確保每一則訊息都能由專人進行「有溫度」的回覆", score: 10 },
+        { text: "設定簡單的關鍵字自動回覆（如輸入「時間」回覆固定文字）", score: 5 }
+      ]
+    }
+  ];
+
+  const toggleTool = (tool) => {
+    setUserInfo(prev => ({
+      ...prev,
+      tools: prev.tools.includes(tool) 
+        ? prev.tools.filter(t => t !== tool)
+        : [...prev.tools, tool]
+    }));
+  };
+
+  const handleStart = () => {
+    if (!userInfo.name || !userInfo.role) {
+      alert('請先填寫基本資訊喔！');
+      return;
+    }
+    setStep('questions');
+  };
+
+  // 修改：只記錄選擇，不跳轉
+  const handleOptionSelect = (score, index) => {
+    setSelectedOption({ score, index });
+  };
+
+  // 新增：確認答案並進入下一題
+  const handleConfirm = () => {
+    if (!selectedOption) return;
+
+    const nextScore = score + selectedOption.score;
+    setScore(nextScore);
+    setSelectedOption(null); // 重置選擇
+    
+    if (currentQuestion + 1 < questions.length) {
+      setCurrentQuestion(currentQuestion + 1);
+    } else {
+      setStep('result');
+    }
+  };
+
+  const getResult = () => {
+    const totalPossible = 150; // 15 * 10
+    const percentage = (score / totalPossible) * 100;
+    
+    if (percentage >= 80) return {
+      level: "AI 領航員 (Expert)",
+      desc: "你對 AI 的掌握程度令人驚艷！能精準利用 AI 加速繁瑣流程，讓創意發揮最大化。",
+      advice: "作為團隊領先者，建議開始推動「AI 標準作業流程 (SOP)」，或探索 AI Agent 自動化工作流。",
+      icon: <Zap className="w-12 h-12 text-yellow-500" />
+    };
+    if (percentage >= 50) return {
+      level: "AI 實踐者 (Practitioner)",
+      desc: "你已經成功跨出 AI 第一步，並能在部分核心場景靈活切換傳統與 AI 做法。",
+      advice: "建議深化提示詞工程（Prompt Engineering），嘗試將 AI 應用於跨部門協作，如輔助數據分析或視覺審查。",
+      icon: <Award className="w-12 h-12 text-blue-500" />
+    };
+    return {
+      level: "AI 潛力新秀 (Rising Star)",
+      desc: "你目前的做法偏向傳統專業穩定，對於 AI 的賦能潛力仍有很大的提升空間。",
+      advice: "別害怕 AI 會取代專業，它更像是你的超級助手。建議從最簡單的「AI 潤飾文案」與「會議摘要」開始練習。",
+      icon: <BookOpen className="w-12 h-12 text-green-500" />
+    };
+  };
+
+  const result = getResult();
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4 font-sans">
+      <div className="max-w-xl w-full bg-white rounded-3xl shadow-2xl overflow-hidden border border-gray-100">
+        {/* Header */}
+        <div className="bg-indigo-700 p-8 text-white text-center">
+          <h1 className="text-2xl font-bold tracking-tight">MICE 產業 AI 應用力評估</h1>
+          <p className="text-indigo-200 mt-2 text-sm">提升策劃效率，測測你的「AI 協作潛力」</p>
+        </div>
+
+        {/* Content */}
+        <div className="p-8">
+          {step === 'start' && (
+            <div className="space-y-6">
+              <div className="bg-indigo-50 p-4 rounded-xl flex items-center gap-4 border border-indigo-100">
+                <ClipboardCheck className="w-10 h-10 text-indigo-500" />
+                <p className="text-sm text-indigo-900 leading-relaxed font-medium">本測驗將評估您在專案規劃、設計創意、行銷及執行階段對 AI 工具的運用能力。</p>
+              </div>
+              
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">您的姓名/暱稱</label>
+                    <input 
+                      type="text" 
+                      className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                      placeholder="例如：王小明"
+                      onChange={(e) => setUserInfo({...userInfo, name: e.target.value})}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">職位職級</label>
+                    <select 
+                      className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
+                      onChange={(e) => setUserInfo({...userInfo, role: e.target.value})}
+                    >
+                      <option value="">請選擇</option>
+                      {roles.map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">您曾使用過的 AI 軟體 (多選)</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {aiToolsList.map(tool => (
+                      <button
+                        key={tool}
+                        onClick={() => toggleTool(tool)}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all border ${
+                          userInfo.tools.includes(tool) 
+                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' 
+                          : 'bg-white border-gray-200 text-gray-600 hover:border-indigo-300'
+                        }`}
+                      >
+                        {userInfo.tools.includes(tool) ? <Check size={14} /> : <div className="w-[14px]" />}
+                        {tool}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <button 
+                onClick={handleStart}
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-indigo-200 transition-all transform hover:scale-[1.01] flex items-center justify-center gap-2"
+              >
+                進入測驗 <ChevronRight size={20} />
+              </button>
+            </div>
+          )}
+
+          {step === 'questions' && (
+            <div className="space-y-6">
+              <div className="flex justify-between items-center text-xs font-bold text-gray-400">
+                <span>QUESTION {currentQuestion + 1} OF {questions.length}</span>
+                <div className="w-24 bg-gray-100 h-2 rounded-full overflow-hidden">
+                  <div 
+                    className="bg-indigo-500 h-full transition-all duration-300" 
+                    style={{ width: `${((currentQuestion + 1) / questions.length) * 100}%` }}
+                  ></div>
+                </div>
+              </div>
+              
+              <h2 className="text-xl font-bold text-gray-800 leading-snug">
+                {questions[currentQuestion].question}
+              </h2>
+              
+              <div className="space-y-3">
+                {questions[currentQuestion].options.map((opt, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => handleOptionSelect(opt.score, idx)}
+                    className={`w-full text-left p-5 border-2 rounded-2xl transition-all group flex items-start gap-4 ${
+                      selectedOption?.index === idx 
+                        ? 'border-indigo-600 bg-indigo-50 shadow-md ring-2 ring-indigo-100' 
+                        : 'border-gray-100 hover:border-indigo-300 hover:bg-gray-50'
+                    }`}
+                  >
+                    <div className={`w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center transition-colors ${
+                      selectedOption?.index === idx 
+                        ? 'bg-indigo-600 text-white' 
+                        : 'bg-gray-100 text-gray-400 group-hover:bg-indigo-200 group-hover:text-indigo-700'
+                    }`}>
+                      <span className="text-xs font-bold">{String.fromCharCode(65 + idx)}</span>
+                    </div>
+                    <span className={`font-medium leading-relaxed transition-colors ${
+                      selectedOption?.index === idx ? 'text-indigo-900' : 'text-gray-700'
+                    }`}>
+                      {opt.text}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* 底部確認按鈕區域 */}
+              <div className="pt-4 flex justify-end">
+                <button
+                  onClick={handleConfirm}
+                  disabled={!selectedOption}
+                  className={`
+                    px-8 py-3 rounded-xl font-bold text-sm flex items-center gap-2 transition-all duration-300 transform
+                    ${selectedOption 
+                      ? 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg hover:shadow-indigo-200 hover:-translate-y-0.5' 
+                      : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
+                  `}
+                >
+                  {currentQuestion + 1 === questions.length ? '查看評估結果' : '確認，下一題'}
+                  {currentQuestion + 1 === questions.length ? <BarChart3 size={18} /> : <ArrowRight size={18} />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 'result' && (
+            <div className="text-center space-y-6 animate-in fade-in duration-500">
+              <div className="flex justify-center">{result.icon}</div>
+              <div className="space-y-2">
+                <h2 className="text-xs uppercase tracking-[0.2em] text-indigo-500 font-black">評估結果等級</h2>
+                <h3 className="text-4xl font-black text-gray-900">{result.level}</h3>
+              </div>
+
+              <div className="bg-slate-50 p-6 rounded-3xl text-left border border-slate-200 space-y-4 shadow-inner">
+                <div className="flex items-start gap-3">
+                  <BarChart3 className="w-5 h-5 text-indigo-600 mt-1 flex-shrink-0" />
+                  <p className="text-gray-700 leading-relaxed text-sm"><strong>得分概況：</strong> {result.desc}</p>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Lightbulb className="w-5 h-5 text-yellow-500 mt-1 flex-shrink-0" />
+                  <p className="text-gray-700 leading-relaxed text-sm"><strong>學習建議：</strong> {result.advice}</p>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <h4 className="font-bold text-gray-800 text-sm mb-4">給 {userInfo.name} 的 {userInfo.role} AI 加值方案：</h4>
+                <div className="grid grid-cols-2 gap-3 text-xs text-left">
+                  <div className="p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
+                    <span className="font-bold block text-indigo-800 mb-1">強化重點</span>
+                    {result.level.includes("領航員") ? "跨工具自動化流程" : "多樣化 Prompt 技巧"}
+                  </div>
+                  <div className="p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
+                    <span className="font-bold block text-indigo-800 mb-1">掌握程度</span>
+                    已初步接觸 {userInfo.tools.length} 個 AI 工具
+                  </div>
+                </div>
+              </div>
+
+              <button 
+                onClick={() => window.location.reload()}
+                className="mt-6 text-gray-400 hover:text-indigo-600 text-sm font-medium transition-colors"
+              >
+                重新進行測試
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="bg-gray-50 py-4 border-t text-center text-[10px] text-gray-400 uppercase tracking-widest font-bold">
+          Confidential © Exhibition Team AI Maturity Audit
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default App;
